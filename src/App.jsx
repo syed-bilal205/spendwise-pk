@@ -88,7 +88,7 @@ function Dashboard() {
     </div></header>
     <main className="mx-auto max-w-7xl px-4 py-6">
       {(syncError || syncing) && <div role="status" className={`mb-4 rounded-xl border p-3 text-sm ${syncError ? "border-rose-200 bg-rose-50 text-rose-700" : "border-indigo-100 bg-indigo-50 text-indigo-700"}`}>{syncError ? `Cloud save issue: ${syncError}` : "Saving changes to your secure account…"}</div> }
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">{titles[page]}</h2><p className="mt-1 text-sm text-slate-500">Income, spending, savings and outstanding balances in one place.</p></div><div className="flex items-center gap-2"><label className="sr-only" htmlFor="report-month">Report month</label><input id="report-month" aria-label="Select month" className="field !w-auto" type="month" value={month} onChange={(e) => setMonth(e.target.value)}/>{(page === "overview" || page === "transactions") && <button className="btn" onClick={() => setShowForm((v) => !v)}><Plus size={17}/> Add expense</button>}</div></div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">{titles[page]}</h2><p className="mt-1 text-sm text-slate-500">Income, spending, savings and outstanding balances in one place.</p></div><div className="flex items-center gap-2"><MonthPicker value={month} onChange={setMonth}/>{(page === "overview" || page === "transactions") && <button className="btn" onClick={() => setShowForm((v) => !v)}><Plus size={17}/> Add expense</button>}</div></div>
       <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white/70 p-2 shadow-sm backdrop-blur">{nav.map(([key,Icon,label]) => <button key={key} onClick={() => { setPage(key); setShowForm(false); }} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${page === key ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20" : "border border-transparent bg-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50"}`}><Icon size={16}/>{label}</button>)}</nav>
       {showForm && (page === "overview" || page === "transactions") && <div className="card mb-6 p-4"><div className="mb-4 flex justify-between"><h3 className="font-semibold">Add an expense or card transaction</h3><button className="text-sm text-slate-500" onClick={() => setShowForm(false)}>Close</button></div><TransactionForm onDone={() => setShowForm(false)}/></div>}
       {page === "coach" ? <DebtCoach/> : page === "income" ? <Income month={month}/> : page === "debt" ? <Debt/> : page === "committee" ? <Committee/> : page === "history" ? <MonthlyHistory transactions={transactions} incomes={incomes} setMonth={setMonth} setPage={setPage}/> : page === "transactions" ? <Transactions rows={filtered} monthRows={monthTx} search={search} setSearch={setSearch} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} dispatch={dispatch}/> : <>
@@ -113,6 +113,36 @@ function Dashboard() {
       </>}
       <footer className="mt-8 text-center text-xs text-slate-400">SpendWise PK · Your records are stored in your private Supabase account. Export a PDF or keep a backup copy.</footer>
     </main>
+  </div>;
+}
+function MonthPicker({value,onChange}) {
+  const [open,setOpen] = useState(false);
+  const [year,setYear] = useState(Number(value.slice(0,4)));
+  const selectedMonth = Number(value.slice(5,7))-1;
+  const monthDate = new Date(Number(value.slice(0,4)),selectedMonth,1);
+  const label = monthDate.toLocaleDateString("en-PK",{month:"long",year:"numeric"});
+  const months = Array.from({length:12},(_,index)=>new Date(year,index,1).toLocaleDateString("en-PK",{month:"short"}));
+  function choose(index) {
+    onChange(`${year}-${String(index+1).padStart(2,"0")}`);
+    setOpen(false);
+  }
+  return <div className="relative">
+    <button type="button" className="month-picker-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => {setYear(Number(value.slice(0,4)));setOpen((v)=>!v);}}>
+      <span className="month-picker-icon"><CalendarDays size={17}/></span>
+      <span className="min-w-0 text-left"><span className="block text-[10px] font-semibold uppercase tracking-[.14em] text-slate-400">Viewing month</span><span className="block whitespace-nowrap text-sm font-bold">{label}</span></span>
+      <span className="month-picker-chevron">⌄</span>
+    </button>
+    {open && <><button type="button" aria-label="Close month picker" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)}/><div role="dialog" aria-label="Choose a month" className="month-picker-panel">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <button type="button" className="month-picker-arrow" aria-label="Previous year" onClick={() => setYear((v)=>v-1)}>‹</button>
+        <div className="text-center"><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-slate-400">Select a month</p><p className="text-lg font-extrabold tracking-tight">{year}</p></div>
+        <button type="button" className="month-picker-arrow" aria-label="Next year" onClick={() => setYear((v)=>v+1)}>›</button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {months.map((name,index) => <button type="button" key={name} onClick={() => choose(index)} className={`month-picker-option ${year===Number(value.slice(0,4)) && index===selectedMonth ? "is-selected" : ""}`}>{name}</button>)}
+      </div>
+      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><button type="button" className="text-xs font-semibold text-slate-500 hover:text-indigo-600" onClick={() => {setYear(Number(currentMonth.slice(0,4)));onChange(currentMonth);setOpen(false);}}>Jump to current month</button><button type="button" className="text-xs font-semibold text-slate-500 hover:text-indigo-600" onClick={() => setOpen(false)}>Close</button></div>
+    </div></>}
   </div>;
 }
 function MonthlyHistory({transactions,incomes,setMonth,setPage}) {
