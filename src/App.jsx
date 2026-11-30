@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Download, HandCoins, LayoutDashboard, Plus, ReceiptText, TrendingUp, Upload, Users, WalletCards, Wallet, Moon, Sun } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Download, HandCoins, LayoutDashboard, Plus, ReceiptText, TrendingUp, Upload, Users, WalletCards, Wallet, Moon, Sun, CalendarDays } from "lucide-react";
 import { useApp } from "./state/AppContext";
 import { money, totalSpent, categoryTotals, smallPurchaseStats, monthComparison, signedExpense, inMonth } from "./utils/finance";
 import { exportFinancialReport } from "./utils/pdfReport";
@@ -79,8 +79,8 @@ function Dashboard() {
     } catch (error) { alert(error.message === "Cloud save failed" ? "Backup could not be saved to your cloud account. Check the sync error and try again." : "This backup file is invalid."); } };
     reader.readAsText(file); e.target.value = "";
   }
-  const nav = [["overview",LayoutDashboard,"Overview"],["income",TrendingUp,"Income"],["transactions",ReceiptText,"Expenses"],["debt",HandCoins,"Debt"],["committee",Users,"Committee"],["coach",Activity,"AI Coach"]];
-  const titles = { overview:"Financial overview", income:"Income & salary", transactions:"Expenses", debt:"Debt tracker", committee:"Committee payments", coach:"AI debt coach" };
+  const nav = [["overview",LayoutDashboard,"Overview"],["income",TrendingUp,"Income"],["transactions",ReceiptText,"Expenses"],["history",CalendarDays,"History"],["debt",HandCoins,"Debt"],["committee",Users,"Committee"],["coach",Activity,"AI Coach"]];
+  const titles = { overview:"Financial overview", income:"Income & salary", transactions:"Expenses", history:"Monthly history", debt:"Debt tracker", committee:"Committee payments", coach:"AI debt coach" };
   return <div className={`app-shell min-h-screen ${theme === "dark" ? "dark" : ""}`}>
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
       <div className="flex items-center gap-3"><div className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 p-2.5 text-white shadow-lg shadow-indigo-500/20"><WalletCards size={22}/></div><div><h1 className="text-lg font-bold tracking-tight">SpendWise <span className="text-indigo-600">PK</span></h1><p className="text-xs text-slate-500">Your complete money picture.</p></div></div>
@@ -91,7 +91,7 @@ function Dashboard() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">{titles[page]}</h2><p className="mt-1 text-sm text-slate-500">Income, spending, savings and outstanding balances in one place.</p></div><div className="flex items-center gap-2"><label className="sr-only" htmlFor="report-month">Report month</label><input id="report-month" aria-label="Select month" className="field !w-auto" type="month" value={month} onChange={(e) => setMonth(e.target.value)}/>{(page === "overview" || page === "transactions") && <button className="btn" onClick={() => setShowForm((v) => !v)}><Plus size={17}/> Add expense</button>}</div></div>
       <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white/70 p-2 shadow-sm backdrop-blur">{nav.map(([key,Icon,label]) => <button key={key} onClick={() => { setPage(key); setShowForm(false); }} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${page === key ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20" : "border border-transparent bg-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50"}`}><Icon size={16}/>{label}</button>)}</nav>
       {showForm && (page === "overview" || page === "transactions") && <div className="card mb-6 p-4"><div className="mb-4 flex justify-between"><h3 className="font-semibold">Add an expense or card transaction</h3><button className="text-sm text-slate-500" onClick={() => setShowForm(false)}>Close</button></div><TransactionForm onDone={() => setShowForm(false)}/></div>}
-      {page === "coach" ? <DebtCoach/> : page === "income" ? <Income month={month}/> : page === "debt" ? <Debt/> : page === "committee" ? <Committee/> : page === "transactions" ? <Transactions rows={filtered} monthRows={monthTx} search={search} setSearch={setSearch} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} dispatch={dispatch}/> : <>
+      {page === "coach" ? <DebtCoach/> : page === "income" ? <Income month={month}/> : page === "debt" ? <Debt/> : page === "committee" ? <Committee/> : page === "history" ? <MonthlyHistory transactions={transactions} incomes={incomes} setMonth={setMonth} setPage={setPage}/> : page === "transactions" ? <Transactions rows={filtered} monthRows={monthTx} search={search} setSearch={setSearch} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} dispatch={dispatch}/> : <>
         <CashFlowPlan/>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric title="Income received" value={money(incomeTotal)} sub={`Salary: ${money(salary)}`} icon={<ArrowUpRight/>} positive/>
@@ -114,6 +114,30 @@ function Dashboard() {
       <footer className="mt-8 text-center text-xs text-slate-400">SpendWise PK · Your records are stored in your private Supabase account. Export a PDF or keep a backup copy.</footer>
     </main>
   </div>;
+}
+function MonthlyHistory({transactions,incomes,setMonth,setPage}) {
+  const monthKeys = [...new Set([
+    ...transactions.map((item) => item.date?.slice(0,7)),
+    ...incomes.map((item) => item.date?.slice(0,7)),
+  ].filter((key) => /^\\d{4}-\\d{2}$/.test(key)))].sort((a,b) => b.localeCompare(a));
+  return <section className="card p-4 sm:p-5">
+    <div className="mb-4">
+      <h3 className="font-semibold">Your monthly records</h3>
+      <p className="mt-1 text-sm text-slate-500">Every month stays available here. Choose a month to open its full expense list and financial overview.</p>
+    </div>
+    {monthKeys.length ? <div className="divide-y divide-slate-100">
+      {monthKeys.map((key) => {
+        const monthTransactions = transactions.filter((item) => item.date?.slice(0,7) === key);
+        const expenseTotal = totalSpent(transactions,key);
+        const incomeTotal = incomes.filter((item) => item.date?.slice(0,7) === key).reduce((sum,item) => sum + Number(item.amount || 0),0);
+        const label = new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString("en-PK",{month:"long",year:"numeric"});
+        return <div key={key} className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div><p className="font-semibold">{label}</p><p className="mt-1 text-xs text-slate-500">{monthTransactions.length} transactions · Income {money(incomeTotal)}</p></div>
+          <div className="flex items-center gap-3"><div className="text-right"><p className="text-xs text-slate-500">Net expenses</p><p className="font-bold">{money(expenseTotal)}</p></div><button className="btn-secondary !px-3 !py-2" onClick={() => {setMonth(key);setPage("transactions");}}>View month</button></div>
+        </div>;
+      })}
+    </div> : <Empty>No monthly records yet. Add your first transaction and it will appear here.</Empty>}
+  </section>;
 }
 function Metric({title,value,sub,icon,warn,positive}) { return <div className="card metric-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-center justify-between text-slate-500"><span className="text-xs font-medium">{title}</span><span className="rounded-lg bg-slate-100 p-2">{icon}</span></div><p className={`mt-3 text-2xl font-bold tracking-tight ${warn ? "text-rose-600" : positive ? "text-emerald-700" : ""}`}>{value}</p><p className="mt-1 text-xs text-slate-500">{sub}</p></div>; }
 function Empty({children}) { return <p className="py-8 text-center text-sm text-slate-400">{children}</p>; }
