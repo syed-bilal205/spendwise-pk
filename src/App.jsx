@@ -119,7 +119,7 @@ function MonthlyHistory({transactions,incomes,setMonth,setPage}) {
   const monthKeys = [...new Set([
     ...transactions.map((item) => item.date?.slice(0,7)),
     ...incomes.map((item) => item.date?.slice(0,7)),
-  ].filter((key) => /^\\d{4}-\\d{2}$/.test(key)))].sort((a,b) => b.localeCompare(a));
+  ].filter((key) => /^\d{4}-\d{2}$/.test(key)))].sort((a,b) => b.localeCompare(a));
   return <section className="card p-4 sm:p-5">
     <div className="mb-4">
       <h3 className="font-semibold">Your monthly records</h3>
