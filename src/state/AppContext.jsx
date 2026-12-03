@@ -4,7 +4,7 @@ import { supabase, supabaseConfigured } from "../lib/supabase";
 
 const KEY = "spendwise-pk-v1";
 const initial = {
-  settings: { monthlyCardBudget: 70000, smallPurchaseThreshold: 1000, financialPlan: { expectedSalary: 119700, salaryDate: "2026-12-07", openingCardBill: 103323.01, cardBillDueDate: "2026-12-10", monthlyCommittee: 20000, committeeDueDay: 10, monthlyDebtTarget: 29700 } },
+  settings: { monthlyCardBudget: 70000, smallPurchaseThreshold: 1000, cardBillingMode: "calendar", cardCycleStartDay: 20, cardPaymentDueDay: 10, financialPlan: { expectedSalary: 119700, salaryDate: "2026-12-07", openingCardBill: 103323.01, cardBillDueDate: "2026-12-10", monthlyCommittee: 20000, committeeDueDay: 10, monthlyDebtTarget: 29700 } },
   transactions: [], incomes: [], committeePayments: [], debts: [],
 };
 function normalize(data = {}) {
@@ -31,6 +31,7 @@ function reducer(state, action) {
     case "SET_FINANCIAL_PLAN": return { ...state, settings: { ...state.settings, financialPlan: { ...state.settings.financialPlan, ...action.payload } } };
     case "SET_BUDGET": return { ...state, settings: { ...state.settings, monthlyCardBudget: Math.max(0, Number(action.payload) || 0) } };
     case "SET_THRESHOLD": return { ...state, settings: { ...state.settings, smallPurchaseThreshold: Math.max(0, Number(action.payload) || 0) } };
+    case "SET_CARD_BILLING": return { ...state, settings: { ...state.settings, ...action.payload } };
     case "ADD_COMMITTEE_PAYMENT": return { ...state, committeePayments: [action.payload, ...state.committeePayments] };
     case "TOGGLE_COMMITTEE_PAYMENT": return { ...state, committeePayments: state.committeePayments.map((p) => p.id === action.payload ? { ...p, paid: !p.paid } : p) };
     case "ADD_DEBT": return { ...state, debts: [action.payload, ...state.debts] };
@@ -113,12 +114,13 @@ async function saveAction(action,userId) {
     }
     case "ADD_DEBT_PAYMENT": return upsert("debt_payments",{...p.payment,debt_id:p.debtId},userId);
     case "DELETE_DEBT": return check(await supabase.from("debts").delete().eq("user_id",userId).eq("id",p));
-    case "SET_FINANCIAL_PLAN": case "SET_BUDGET": case "SET_THRESHOLD": {
+    case "SET_FINANCIAL_PLAN": case "SET_BUDGET": case "SET_THRESHOLD": case "SET_CARD_BILLING": {
       const result=check(await supabase.from("user_settings").select("settings").eq("user_id",userId).maybeSingle());
       const settings=normalize({settings:result?.settings||initial.settings}).settings;
       if(action.type==="SET_FINANCIAL_PLAN") settings.financialPlan={...settings.financialPlan,...p};
       if(action.type==="SET_BUDGET") settings.monthlyCardBudget=Math.max(0,Number(p)||0);
       if(action.type==="SET_THRESHOLD") settings.smallPurchaseThreshold=Math.max(0,Number(p)||0);
+      if(action.type==="SET_CARD_BILLING") Object.assign(settings,p);
       return check(await supabase.from("user_settings").upsert({user_id:userId,settings,updated_at:new Date().toISOString()},{onConflict:"user_id"}));
     }
     case "IMPORT_BACKUP": return importSnapshot(userId,p);

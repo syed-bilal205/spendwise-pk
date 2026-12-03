@@ -1,13 +1,13 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { money, totalSpent } from "./finance";
+import { money, totalSpent, inMonth, cardCycleLabel } from "./finance";
 
 const outstanding = (debt) => Math.max(0, Number(debt.amount || 0) - (debt.payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0));
 export function exportFinancialReport(state, month) {
   const doc = new jsPDF();
-  const transactions = (state.transactions || []).filter((item) => item.date?.slice(0, 7) === month);
+  const transactions = (state.transactions || []).filter((item) => inMonth(item, month, state.settings));
   const incomes = (state.incomes || []).filter((item) => item.date?.slice(0, 7) === month);
-  const expenses = totalSpent(transactions, month);
+  const expenses = totalSpent(transactions, month, state.settings);
   const incomeTotal = incomes.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const liabilities = (state.debts || []).filter((d) => (d.direction || "i_owe") === "i_owe").reduce((sum, d) => sum + outstanding(d), 0);
   const receivables = (state.debts || []).filter((d) => d.direction === "they_owe").reduce((sum, d) => sum + outstanding(d), 0);
@@ -16,7 +16,7 @@ export function exportFinancialReport(state, month) {
   const plannedCommittee = Number(plan.monthlyCommittee || 0);
   const openingCardBill = Number(plan.openingCardBill || 0);
   doc.setFontSize(20); doc.text("SpendWise PK", 14, 18);
-  doc.setFontSize(11); doc.text("Personal finance report · " + month, 14, 26);
+  doc.setFontSize(11); doc.text("Card statement · " + cardCycleLabel(month, { withDueDate: true }, state.settings), 14, 26);
   doc.setFontSize(10); doc.text("Generated " + new Date().toLocaleString(), 14, 33);
   autoTable(doc, { startY: 40, head: [["Monthly summary", "PKR"]], body: [
     ["Income", money(incomeTotal)], ["Net expenses", money(expenses)], ["Monthly surplus / deficit", money(incomeTotal - expenses)],
