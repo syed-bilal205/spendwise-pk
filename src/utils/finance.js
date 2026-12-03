@@ -29,7 +29,7 @@ export function cardCycleRange(cycle, settings = {}) {
   const startDay = Math.min(28, Math.max(1, Number(settings.cardCycleStartDay) || 20));
   const dueDay = Math.min(28, Math.max(1, Number(settings.cardPaymentDueDay) || 10));
   const start = new Date(year, month - 2, startDay);
-  const end = new Date(year, month - 1, startDay);
+  const end = new Date(year, month - 1, startDay - 1);
   const due = new Date(year, month, dueDay);
   const format = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   return { start: format(start), end: format(end), due: format(due) };
