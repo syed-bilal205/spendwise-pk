@@ -10,7 +10,7 @@ export const monthKey = (date) => String(date || "").slice(0, 7);
 // A statement is labelled by its closing month. The 20th is the closing
 // date, so 20 Nov belongs to the Nov cycle and 21 Nov starts the Dec cycle.
 export function cardCycleKey(date) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date || ""))) return "";
+  if (String(date || "").length !== 10 || String(date)[4] !== "-" || String(date)[7] !== "-") return "";
   const [year, month, day] = date.split("-").map(Number);
   const closingMonth = new Date(year, month - 1 + (day > 20 ? 1 : 0), 1);
   return `${closingMonth.getFullYear()}-${String(closingMonth.getMonth() + 1).padStart(2, "0")}`;
