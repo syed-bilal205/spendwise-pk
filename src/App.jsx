@@ -34,7 +34,7 @@ export default function App() {
 
 function Dashboard() {
   const { state, dispatch, user, signOut, syncError, syncing } = useApp();
-  const [month, setMonth] = useState(currentMonth);
+  const [month, setMonth] = useState(() => cardCycleKey(new Date().toISOString().slice(0,10), state.settings));
   const [page, setPage] = useState("overview");
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -43,14 +43,14 @@ function Dashboard() {
   useEffect(() => { localStorage.setItem("spendwise-theme", theme); }, [theme]);
   const transactions = state.transactions || [];
   const incomes = state.incomes || [];
-  const monthTx = transactions.filter((t) => inMonth(t, month));
+  const monthTx = transactions.filter((t) => inMonth(t, month, state.settings));
   const monthIncome = incomes.filter((i) => i.date?.slice(0,7) === month);
-  const spent = totalSpent(transactions, month);
+  const spent = totalSpent(transactions, month, state.settings);
   const incomeTotal = monthIncome.reduce((sum,i) => sum + Number(i.amount || 0), 0);
   const salary = monthIncome.filter((i) => i.type === "salary").reduce((sum,i) => sum + Number(i.amount || 0), 0);
-  const categories = categoryTotals(transactions, month);
-  const small = smallPurchaseStats(transactions, month, state.settings.smallPurchaseThreshold);
-  const compare = monthComparison(transactions, month);
+  const categories = categoryTotals(transactions, month, state.settings);
+  const small = smallPurchaseStats(transactions, month, state.settings.smallPurchaseThreshold, state.settings);
+  const compare = monthComparison(transactions, month, state.settings);
   const committeeOut = (state.committeePayments || []).filter((p) => p.paid && p.date?.slice(0,7) === month).reduce((sum,p) => sum + Number(p.amount || 0), 0);
   const debtPaid = (state.debts || []).filter((d) => (d.direction || "i_owe") === "i_owe").reduce((sum,d) => sum + (d.payments || []).filter((p) => p.date?.slice(0,7) === month).reduce((s,p) => s + Number(p.amount || 0),0),0);
   const debtReceived = (state.debts || []).filter((d) => d.direction === "they_owe").reduce((sum,d) => sum + (d.payments || []).filter((p) => p.date?.slice(0,7) === month).reduce((s,p) => s + Number(p.amount || 0),0),0);
@@ -88,10 +88,10 @@ function Dashboard() {
     </div></header>
     <main className="mx-auto max-w-7xl px-4 py-6">
       {(syncError || syncing) && <div role="status" className={`mb-4 rounded-xl border p-3 text-sm ${syncError ? "border-rose-200 bg-rose-50 text-rose-700" : "border-indigo-100 bg-indigo-50 text-indigo-700"}`}>{syncError ? `Cloud save issue: ${syncError}` : "Saving changes to your secure account…"}</div> }
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">{titles[page]}</h2><p className="mt-1 text-sm text-slate-500">Income, spending, savings and outstanding balances in one place.</p></div><div className="flex items-center gap-2"><label className="sr-only" htmlFor="report-month">Report month</label><div className="flex flex-col gap-1"><input id="report-month" aria-label="Select card billing cycle" className="field !w-auto" type="month" value={month} onChange={(e) => setMonth(e.target.value)}/><span className="text-right text-[11px] text-slate-500">{cardCycleLabel(month, { withDueDate: true })}</span></div>{(page === "overview" || page === "transactions") && <button className="btn" onClick={() => setShowForm((v) => !v)}><Plus size={17}/> Add expense</button>}</div></div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">{titles[page]}</h2><p className="mt-1 text-sm text-slate-500">Income, spending, savings and outstanding balances in one place.</p></div><div className="flex items-center gap-2"><label className="sr-only" htmlFor="report-month">Report month</label><div className="flex flex-col gap-1"><input id="report-month" aria-label="Select card billing cycle" className="field !w-auto" type="month" value={month} onChange={(e) => setMonth(e.target.value)}/><span className="text-right text-[11px] text-slate-500">{cardCycleLabel(month, { withDueDate: true }, state.settings)}</span></div>{(page === "overview" || page === "transactions") && <button className="btn" onClick={() => setShowForm((v) => !v)}><Plus size={17}/> Add expense</button>}</div></div>
       <nav className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white/70 p-2 shadow-sm backdrop-blur">{nav.map(([key,Icon,label]) => <button key={key} onClick={() => { setPage(key); setShowForm(false); }} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${page === key ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20" : "border border-transparent bg-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50"}`}><Icon size={16}/>{label}</button>)}</nav>
       {showForm && (page === "overview" || page === "transactions") && <div className="card mb-6 p-4"><div className="mb-4 flex justify-between"><h3 className="font-semibold">Add an expense or card transaction</h3><button className="text-sm text-slate-500" onClick={() => setShowForm(false)}>Close</button></div><TransactionForm onDone={() => setShowForm(false)}/></div>}
-      {page === "coach" ? <DebtCoach/> : page === "income" ? <Income month={month}/> : page === "debt" ? <Debt/> : page === "committee" ? <Committee/> : page === "history" ? <MonthlyHistory transactions={transactions} incomes={incomes} setMonth={setMonth} setPage={setPage}/> : page === "transactions" ? <Transactions rows={filtered} monthRows={monthTx} search={search} setSearch={setSearch} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} dispatch={dispatch}/> : <>
+      {page === "coach" ? <DebtCoach/> : page === "income" ? <Income month={month}/> : page === "debt" ? <Debt/> : page === "committee" ? <Committee/> : page === "history" ? <MonthlyHistory transactions={transactions} incomes={incomes} settings={state.settings} setMonth={setMonth} setPage={setPage}/> : page === "transactions" ? <Transactions rows={filtered} monthRows={monthTx} search={search} setSearch={setSearch} categoryFilter={categoryFilter} setCategoryFilter={setCategoryFilter} dispatch={dispatch}/> : <>
         <CashFlowPlan/>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric title="Income received" value={money(incomeTotal)} sub={`Salary: ${money(salary)}`} icon={<ArrowUpRight/>} positive/>
@@ -106,31 +106,31 @@ function Dashboard() {
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <section className="card p-4"><h3 className="font-semibold">Monthly budget</h3><p className="mt-1 text-xs text-slate-500">Credit-card spending limit</p><p className="mt-4 text-2xl font-bold">{money(spent)}</p><p className="text-xs text-slate-500">of {money(state.settings.monthlyCardBudget)} used</p><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${spent > state.settings.monthlyCardBudget ? "bg-rose-500" : "bg-indigo-600"}`} style={{width:`${Math.min(100, state.settings.monthlyCardBudget ? spent/state.settings.monthlyCardBudget*100 : 0)}%`}}/></div><p className={`mt-2 text-sm font-semibold ${spent > state.settings.monthlyCardBudget ? "text-rose-600" : "text-emerald-700"}`}>{money(state.settings.monthlyCardBudget-spent)} {spent > state.settings.monthlyCardBudget ? "over budget" : "remaining"}</p></section>
           <section className="card p-4"><h3 className="font-semibold">Spending habits</h3><p className="mt-1 text-xs text-slate-500">Small purchases and planning</p><p className="mt-4 text-2xl font-bold">{money(small.total)}</p><p className="text-xs text-slate-500">{small.count} purchases below {money(state.settings.smallPurchaseThreshold)}</p><div className="mt-3 border-t border-slate-100 pt-3 text-sm"><div className="flex justify-between"><span>Unplanned spending</span><b>{money(monthTx.filter((t) => t.type === "expense" && !t.planned).reduce((s,t) => s+Number(t.amount),0))}</b></div><div className="mt-2 flex justify-between"><span>Committee paid</span><b>{money(committeeOut)}</b></div></div></section>
-          <section className="card p-4"><h3 className="font-semibold">Quick settings</h3><label className="mt-3 block text-xs font-medium text-slate-600">Monthly card budget (PKR)<input className="field mt-1" type="number" min="0" value={state.settings.monthlyCardBudget} onChange={(e) => dispatch({type:"SET_BUDGET",payload:e.target.value})}/></label><label className="mt-3 block text-xs font-medium text-slate-600">Small purchase threshold (PKR)<input className="field mt-1" type="number" min="0" value={state.settings.smallPurchaseThreshold} onChange={(e) => dispatch({type:"SET_THRESHOLD",payload:e.target.value})}/></label></section>
+          <section className="card p-4"><h3 className="font-semibold">Quick settings</h3><label className="mt-3 block text-xs font-medium text-slate-600">Monthly card budget (PKR)<input className="field mt-1" type="number" min="0" value={state.settings.monthlyCardBudget} onChange={(e) => dispatch({type:"SET_BUDGET",payload:e.target.value})}/></label><label className="mt-3 block text-xs font-medium text-slate-600">Small purchase threshold (PKR)<input className="field mt-1" type="number" min="0" value={state.settings.smallPurchaseThreshold} onChange={(e) => dispatch({type:"SET_THRESHOLD",payload:e.target.value})}/></label><div className="mt-4 border-t border-slate-100 pt-3"><h4 className="text-sm font-semibold">Card billing cycle</h4><p className="mt-1 text-xs text-slate-500">Choose how your card expenses are grouped. You can change this anytime.</p><select className="field mt-2" value={state.settings.cardBillingMode || "calendar"} onChange={(e) => dispatch({type:"SET_CARD_BILLING",payload:{cardBillingMode:e.target.value}})}><option value="calendar">Calendar month (default)</option><option value="custom">My card has a custom billing cycle</option></select>{state.settings.cardBillingMode === "custom" && <div className="mt-3 grid grid-cols-2 gap-2"><label className="text-xs font-medium text-slate-600">Cycle starts on day<input className="field mt-1" type="number" min="1" max="28" value={state.settings.cardCycleStartDay || 20} onChange={(e) => dispatch({type:"SET_CARD_BILLING",payload:{cardCycleStartDay:Math.min(28,Math.max(1,Number(e.target.value)||1))}})}/></label><label className="text-xs font-medium text-slate-600">Payment due day<input className="field mt-1" type="number" min="1" max="28" value={state.settings.cardPaymentDueDay || 10} onChange={(e) => dispatch({type:"SET_CARD_BILLING",payload:{cardPaymentDueDay:Math.min(28,Math.max(1,Number(e.target.value)||1))}})}/></label><p className="col-span-2 text-xs text-indigo-700">Your statement runs from day {state.settings.cardCycleStartDay || 20} to the day before the next cycle. Payment is due on day {state.settings.cardPaymentDueDay || 10} of the following month.</p></div>}</div></section>
         </div>
-        <section className="card mt-4 p-4"><div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Recent activity</h3><p className="text-xs text-slate-500">Latest expenses · {cardCycleLabel(month)}</p></div><button className="text-sm font-semibold text-indigo-600" onClick={() => setPage("transactions")}>View all</button></div>{monthTx.length ? [...monthTx].sort(sortRecent).slice(0,6).map((t) => <TransactionRow key={t.id} item={t}/>) : <Empty>No transactions for this month yet.</Empty>}</section>
+        <section className="card mt-4 p-4"><div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Recent activity</h3><p className="text-xs text-slate-500">Latest expenses · {cardCycleLabel(month, {}, state.settings)}</p></div><button className="text-sm font-semibold text-indigo-600" onClick={() => setPage("transactions")}>View all</button></div>{monthTx.length ? [...monthTx].sort(sortRecent).slice(0,6).map((t) => <TransactionRow key={t.id} item={t}/>) : <Empty>No transactions for this month yet.</Empty>}</section>
         <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-950"><b>Cash-flow note:</b> monthly cash flow subtracts recorded expenses, paid committee contributions and repayments you made, then adds debt repayments received. Credit-card repayments are excluded from expenses to avoid double-counting purchases.</div>
       </>}
       <footer className="mt-8 text-center text-xs text-slate-400">SpendWise PK · Your records are stored in your private Supabase account. Export a PDF or keep a backup copy.</footer>
     </main>
   </div>;
 }
-function MonthlyHistory({transactions,incomes,setMonth,setPage}) {
+function MonthlyHistory({transactions,incomes,settings,setMonth,setPage}) {
   const monthKeys = [...new Set([
-    ...transactions.map((item) => item.date?.slice(0,7)),
+    ...transactions.map((item) => cardCycleKey(item.date, settings)),
     ...incomes.map((item) => item.date?.slice(0,7)),
   ].filter((key) => /^\d{4}-\d{2}$/.test(key)))].sort((a,b) => b.localeCompare(a));
   return <section className="card p-4 sm:p-5">
     <div className="mb-4">
       <h3 className="font-semibold">Your monthly records</h3>
-      <p className="mt-1 text-sm text-slate-500">Card expenses are grouped by your statement cycle (20th to 20th). Choose a cycle to open its transactions and overview.</p>
+      <p className="mt-1 text-sm text-slate-500">{settings.cardBillingMode === "custom" ? "Card expenses are grouped by your custom statement cycle." : "Expenses are grouped by calendar month by default."} Choose a period to open its transactions and overview.</p>
     </div>
     {monthKeys.length ? <div className="divide-y divide-slate-100">
       {monthKeys.map((key) => {
-        const monthTransactions = transactions.filter((item) => cardCycleKey(item.date) === key);
-        const expenseTotal = totalSpent(transactions,key);
+        const monthTransactions = transactions.filter((item) => cardCycleKey(item.date, settings) === key);
+        const expenseTotal = totalSpent(transactions,key,settings);
         const incomeTotal = incomes.filter((item) => item.date?.slice(0,7) === key).reduce((sum,item) => sum + Number(item.amount || 0),0);
-        const label = monthTransactions.length ? cardCycleLabel(key) : new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString("en-PK",{month:"long",year:"numeric"});
+        const label = monthTransactions.length ? cardCycleLabel(key, {}, settings) : new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString("en-PK",{month:"long",year:"numeric"});
         return <div key={key} className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div><p className="font-semibold">{label}</p><p className="mt-1 text-xs text-slate-500">{monthTransactions.length} transactions · Income {money(incomeTotal)}</p></div>
           <div className="flex items-center gap-3"><div className="text-right"><p className="text-xs text-slate-500">Net expenses</p><p className="font-bold">{money(expenseTotal)}</p></div><button className="btn-secondary !px-3 !py-2" onClick={() => {setMonth(key);setPage("transactions");}}>View month</button></div>
